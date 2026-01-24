@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -62,9 +63,10 @@ public class ObjectSpawner : MonoBehaviour
                 if (furnishing < threshold) //Threshold determines rarity. Low threshold means common objects.
                     continue;
 
-                float xOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble()); //Object's X, Z and scale are slightly changed for variety.
+                float xOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble()); //Object's X, Z, scale and rotation are slightly changed for variety.
                 float zOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble());
                 float sizeOffset = Mathf.Lerp(0.85f, 1.15f, (float)rng.NextDouble());
+                float rotateOffset = Mathf.Lerp(0f, 180f, (float)rng.NextDouble());
 
                 float priorityModifier = (float)rng.NextDouble();
                 priority = basePriority + priorityModifier;
@@ -77,6 +79,7 @@ public class ObjectSpawner : MonoBehaviour
                 );
 
                 GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
+                obj.transform.rotation = Quaternion.Euler(0f, rotateOffset, 0f);
                 obj.transform.localScale *= sizeOffset;
 
                 SpawnedObject so = obj.AddComponent<SpawnedObject>();
