@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Security.Cryptography.X509Certificates;
 using UnityEngine;
 
 public class MapGenerator : MonoBehaviour {
@@ -13,6 +12,7 @@ public class MapGenerator : MonoBehaviour {
     public GameObject capsule;
     public GameObject tree;
     public GameObject boulder;
+    public GameObject cactus;
     public int mapWidth;
     public int mapHeight;
     public int seed = 8;
@@ -25,7 +25,12 @@ public class MapGenerator : MonoBehaviour {
 
     public Vector2 offset;
 
+    public Biome currentBiome;
+
+    public TerrainType[] regions;
+
     public float meshHeightMultiplier;
+
     public AnimationCurve meshHeightCurve;
 
     public ObjectSpawner spawner;
@@ -33,11 +38,14 @@ public class MapGenerator : MonoBehaviour {
     public bool autoUpdate;
     public bool makeStuff;
 
-    public TerrainType[] regions;
-
     public void GenerateMap()
     {
         if (spawner != null) spawner.ClearObjects();
+
+        //currentBiome = Biomes.Desert;
+        regions = currentBiome.regions;
+        meshHeightMultiplier = currentBiome.meshHeightMultiplier;
+
         float[,] noiseMap = Noise.GenerateNoiseMap(mapWidth, mapHeight, seed, noiseScale, octaves, persistance, lacunarity, offset); //Make noise map using Inspector variables
 
         Color[] colourMap = new Color[mapWidth * mapHeight]; //Create new colour map array
@@ -66,8 +74,14 @@ public class MapGenerator : MonoBehaviour {
             spawner.Initialize(noiseMap, meshHeightMultiplier, meshHeightCurve);
             spawner.ClearObjects(); //Objects from previous generation removed
             //Spawn objects: objectToSpawn, minRegion, maxRegion, threshold, cullChance, basePriority
-            spawner.SpawnRandomObject(boulder, 5, 7, 0.7f, 0.25f, 2.0f); //Spawn the boulders
-            spawner.SpawnRandomObject(tree, 3, 5, 0.7f, 0.25f, 1.0f); //Spawn the trees
+
+            if (currentBiome.biomeName == "Forest") {
+                spawner.SpawnRandomObject(boulder, 5, 7, 0.7f, 0.25f, 2.0f); //Spawn the boulders
+                spawner.SpawnRandomObject(tree, 3, 5, 0.7f, 0.25f, 1.0f); //Spawn the trees
+            } else if (currentBiome.biomeName == "Desert")
+            {
+                spawner.SpawnRandomObject(cactus, 2, 3, 0.7f, 0.25f, 1.0f); //Spawn the cacti
+            }
             //TODO: More calls for SpawnRandomObject will go here
             spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. 
         }
@@ -94,4 +108,11 @@ public struct TerrainType { //TODO: Add another variable "A* weight", which will
     public string name;
     public float height;
     public Color colour;
+
+    public TerrainType(string name, float height, Color colour)
+    {
+        this.name = name;
+        this.height = height;
+        this.colour = colour;
+    }
 }
