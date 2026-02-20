@@ -17,28 +17,46 @@ MonoBehaviour:
   - name: Trench
     height: 0.1
     colour: {r: 0, g: 0, b: 0.3, a: 0}
+    walkable: 0
+    traversalCost: 0
   - name: Ocean
     height: 0.2
     colour: {r: 0, g: 0, b: 0.5, a: 0}
+    walkable: 0
+    traversalCost: 0
   - name: Water
     height: 0.4
     colour: {r: 0.2, g: 0.2, b: 0.9, a: 0}
+    walkable: 0
+    traversalCost: 0
   - name: Beach
     height: 0.5
     colour: {r: 0.9, g: 0.8, b: 0.4, a: 0}
+    walkable: 1
+    traversalCost: 3
   - name: Grass
     height: 0.6
     colour: {r: 0.2, g: 0.6, b: 0.2, a: 0}
+    walkable: 1
+    traversalCost: 1
   - name: Hills
     height: 0.7
     colour: {r: 0.1, g: 0.4, b: 0.1, a: 0}
+    walkable: 1
+    traversalCost: 2
   - name: Mountain
     height: 0.8
     colour: {r: 0.25, g: 0.25, b: 0.25, a: 0}
+    walkable: 1
+    traversalCost: 5
   - name: Peaks
     height: 0.9
     colour: {r: 0.5, g: 0.5, b: 0.5, a: 0}
+    walkable: 0
+    traversalCost: 0
   - name: Snow
     height: 1
     colour: {r: 1, g: 1, b: 1, a: 0}
+    walkable: 0
+    traversalCost: 0
   meshHeightMultiplier: 15
