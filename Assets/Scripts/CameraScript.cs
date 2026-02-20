@@ -1,8 +1,11 @@
 using UnityEngine;
+using TMPro;
 
 public class CameraScript : MonoBehaviour
 {
     public GameObject mesh;
+    public TMP_Text titleText;
+    public TMP_Dropdown resolutionDropdown;
 
     void Start()
     {

@@ -17,13 +17,21 @@ MonoBehaviour:
   - name: Sand 1
     height: 0.25
     colour: {r: 0.85, g: 0.6, b: 0.4, a: 0}
+    walkable: 1
+    traversalCost: 1
   - name: Sand 2
     height: 0.5
     colour: {r: 1, g: 0.6, b: 0.4, a: 0}
+    walkable: 1
+    traversalCost: 1
   - name: Sand 3
     height: 0.75
     colour: {r: 0.9, g: 0.7, b: 0.4, a: 0}
+    walkable: 1
+    traversalCost: 1
   - name: Sand 4
     height: 1
     colour: {r: 0.9, g: 0.8, b: 0.4, a: 0}
+    walkable: 1
+    traversalCost: 1
   meshHeightMultiplier: 8

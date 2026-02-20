@@ -40,7 +40,7 @@ public class ObjectSpawner : MonoBehaviour
         furnishingMap = GenerateFurnishingNoise();
     }
 
-    public void SpawnRandomObject(GameObject objectToSpawn, int minRegion, int maxRegion, float threshold, float cullChance, float basePriority) 
+    public void SpawnRandomObject(GameObject objectToSpawn, int minRegion, int maxRegion, float threshold, float cullChance, float basePriority)
     {
         furnishingMap = GenerateFurnishingNoise(); //New furnishing noise map generated 
         System.Random rng = new System.Random(mapGenerator.seed + 1000);
@@ -88,6 +88,23 @@ public class ObjectSpawner : MonoBehaviour
                 spawnedObjects.Add(obj);
             }
         }
+    }
+
+    public void SpawnSetObject(GameObject objectToSpawn, int x, int z)
+    {
+        float noiseHeight = heightMap[x, z];
+        float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
+        Vector3 pos = new Vector3(
+                    topLeftX + x,
+                    worldY + 1,
+                    topLeftZ - z
+                );
+
+        GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
+        SpawnedObject so = obj.AddComponent<SpawnedObject>();
+        so.priority = 500;
+        obj.tag = "Spawned Object";
+        spawnedObjects.Add(obj);
     }
 
     public void ResolveOverlaps()

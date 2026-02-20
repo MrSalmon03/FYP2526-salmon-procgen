@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Security.Cryptography.X509Certificates;
 using UnityEngine;
 
 public class MapGenerator : MonoBehaviour {
@@ -15,6 +16,8 @@ public class MapGenerator : MonoBehaviour {
     public GameObject cactus;
     public int mapWidth;
     public int mapHeight;
+    public float topLeftX;
+    public float topLeftZ;
     public int seed = 8;
     public float noiseScale;
 
@@ -35,14 +38,16 @@ public class MapGenerator : MonoBehaviour {
 
     public ObjectSpawner spawner;
 
+    public RoadManager roadManager;
+
     public bool autoUpdate;
     public bool makeStuff;
 
     public void GenerateMap()
     {
         if (spawner != null) spawner.ClearObjects();
+        if (roadManager != null) roadManager.ClearRoads();
 
-        //currentBiome = Biomes.Desert;
         regions = currentBiome.regions;
         meshHeightMultiplier = currentBiome.meshHeightMultiplier;
 
@@ -73,6 +78,7 @@ public class MapGenerator : MonoBehaviour {
         if (makeStuff) {
             spawner.Initialize(noiseMap, meshHeightMultiplier, meshHeightCurve);
             spawner.ClearObjects(); //Objects from previous generation removed
+            roadManager.ClearRoads(); //Roads from previous generation removed
             //Spawn objects: objectToSpawn, minRegion, maxRegion, threshold, cullChance, basePriority
 
             if (currentBiome.biomeName == "Forest") {
@@ -82,11 +88,64 @@ public class MapGenerator : MonoBehaviour {
             {
                 spawner.SpawnRandomObject(cactus, 2, 3, 0.7f, 0.25f, 1.0f); //Spawn the cacti
             }
+
+            topLeftX = (mapWidth - 1) / -2f;
+            topLeftZ = (mapHeight - 1) / 2f;
+
+            Vector3 pointAWorld = new Vector3(24, 0, -31);
+            Vector3 pointBWorld = new Vector3(6, 0, 12);
+            Vector3 pointCWorld = new Vector3(-32, 0, -20);
+
+            Vector2Int pointA = WorldToMap(pointAWorld);
+            Vector2Int pointB = WorldToMap(pointBWorld);
+            Vector2Int pointC = WorldToMap(pointCWorld);
+
+            List<Vector2Int> roadEnds = new List<Vector2Int>();
+            roadEnds.Add(pointA);
+            roadEnds.Add(pointB);
+            roadEnds.Add(pointC);
+
+            Vector2Int start = WorldToMap(pointAWorld);
+            Vector2Int end = WorldToMap(pointBWorld);
+
+            roadManager.SpawnRoad(
+                    start,
+                    end,
+                    noiseMap,
+                    meshHeightCurve,
+                    meshHeightMultiplier,
+                    topLeftX,
+                    topLeftZ,
+                    currentBiome
+             );
+
+            start = WorldToMap(pointAWorld);
+            end = WorldToMap(pointCWorld);
+
+            roadManager.SpawnRoad(
+                    start,
+                    end,
+                    noiseMap,
+                    meshHeightCurve,
+                    meshHeightMultiplier,
+                    topLeftX,
+                    topLeftZ,
+                    currentBiome
+             );
+
             //TODO: More calls for SpawnRandomObject will go here
             spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. 
         }
         
     }
+
+    Vector2Int WorldToMap(Vector3 worldPos) //Code for converting world position to map position, for road.
+    {
+        int x = Mathf.RoundToInt(worldPos.x - topLeftX);
+        int y = Mathf.RoundToInt(topLeftZ - worldPos.z);
+        return new Vector2Int(x, y);
+    }
+
 
     void OnValidate() {
         if (mapWidth < 1) {
@@ -104,15 +163,19 @@ public class MapGenerator : MonoBehaviour {
     }
 }
 [System.Serializable]
-public struct TerrainType { //TODO: Add another variable "A* weight", which will be used later for roads. 
+public struct TerrainType {
     public string name;
     public float height;
     public Color colour;
+    public bool walkable;
+    public float traversalCost;
 
-    public TerrainType(string name, float height, Color colour)
+    public TerrainType(string name, float height, Color colour, bool walkable, float traversalCost)
     {
         this.name = name;
         this.height = height;
         this.colour = colour;
+        this.walkable = walkable;
+        this.traversalCost = traversalCost;
     }
 }
