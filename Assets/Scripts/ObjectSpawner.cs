@@ -40,58 +40,96 @@ public class ObjectSpawner : MonoBehaviour
         furnishingMap = GenerateFurnishingNoise();
     }
 
-    public void SpawnRandomObject(GameObject objectToSpawn, int minRegion, int maxRegion, float threshold, float cullChance, float basePriority)
+    public void SpawnRandomObject(GameObject objectToSpawn, int minRegion, int maxRegion, float threshold, float cullChance, float basePriority, bool coverMap, int objectCount)
     {
         furnishingMap = GenerateFurnishingNoise(); //New furnishing noise map generated 
         System.Random rng = new System.Random(mapGenerator.seed + 1000);
-        for (int y = 0; y < mapHeight; y++)
+        if (coverMap)
         {
-            for (int x = 0; x < mapWidth; x++)
+            for (int y = 0; y < mapHeight; y++)
             {
-                float noiseHeight = heightMap[x, y];
-                float furnishing = furnishingMap[x, y];
+                for (int x = 0; x < mapWidth; x++)
+                {
+                    float noiseHeight = heightMap[x, y];
+                    float furnishing = furnishingMap[x, y];
 
-                //justRight is a Boolean between the min and max heights, a Goldilocks zone for spawning objects.
+                    //justRight is a Boolean between the min and max heights, a Goldilocks zone for spawning objects.
+                    bool justRight = noiseHeight >= mapGenerator.regions[minRegion].height && noiseHeight <= mapGenerator.regions[maxRegion].height;
+
+                    if (!justRight)
+                        continue;
+
+                    if (rng.NextDouble() < cullChance) //A random number is chosen. If below the cull chance, the object does not spawn.
+                        continue;
+
+                    if (furnishing < threshold) //Threshold determines rarity. Low threshold means common objects.
+                        continue;
+
+                    SpawnAtTile(objectToSpawn, x, y, basePriority, rng);
+                }
+            }
+        }
+        else
+        {
+            int spawned = 0;
+            int attempts = 0;
+            int maxAttempts = objectCount * 10; //To prevent infinite loops
+
+            while (spawned < objectCount && attempts < maxAttempts) {
+                attempts++;
+
+                int x = rng.Next(0, mapWidth);
+                int y = rng.Next(0, mapHeight);
+
+                float noiseHeight = heightMap[x, y];
+
                 bool justRight = noiseHeight >= mapGenerator.regions[minRegion].height && noiseHeight <= mapGenerator.regions[maxRegion].height;
 
                 if (!justRight)
                     continue;
 
-                if (rng.NextDouble() < cullChance) //A random number is chosen. If below the cull chance, the object does not spawn.
-                    continue;
-
-                if (furnishing < threshold) //Threshold determines rarity. Low threshold means common objects.
-                    continue;
-
-                float xOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble()); //Object's X, Z, scale and rotation are slightly changed for variety.
-                float zOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble());
-                float sizeOffset = Mathf.Lerp(0.85f, 1.15f, (float)rng.NextDouble());
-                float rotateOffset = Mathf.Lerp(0f, 180f, (float)rng.NextDouble());
-
-                float priorityModifier = (float)rng.NextDouble();
-                priority = basePriority + priorityModifier;
-
-                float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
-                Vector3 pos = new Vector3(
-                    topLeftX + x + xOffset,
-                    worldY + 1,
-                    topLeftZ - y + zOffset
-                );
-
-                GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
-                obj.transform.rotation = Quaternion.Euler(0f, rotateOffset, 0f);
-                obj.transform.localScale *= sizeOffset;
-
-                SpawnedObject so = obj.AddComponent<SpawnedObject>();
-                so.priority = priority;
-                obj.tag = "Spawned Object";
-                spawnedObjects.Add(obj);
+                SpawnAtTile(objectToSpawn, x, y, basePriority, rng);
+                spawned++;
+                mapGenerator.houseCoordinates.Add(new Vector2Int(x, y));
             }
         }
     }
 
-    public void SpawnSetObject(GameObject objectToSpawn, int x, int z)
+    public void SpawnAtTile(GameObject objectToSpawn, int x, int z, float basePriority, System.Random rng)
     {
+        float xOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble()); //Object's X, Z, scale and rotation are slightly changed for variety.
+        float zOffset = Mathf.Lerp(-0.4f, 0.4f, (float)rng.NextDouble());
+        float sizeOffset = Mathf.Lerp(0.85f, 1.15f, (float)rng.NextDouble());
+        float rotateOffset = Mathf.Lerp(0f, 180f, (float)rng.NextDouble());
+
+        float priorityModifier = (float)rng.NextDouble();
+        priority = basePriority + priorityModifier;
+
+        float noiseHeight = heightMap[x, z];
+        float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
+        Vector3 pos = new Vector3(
+        topLeftX + x + xOffset,
+        worldY + 1,
+        topLeftZ - z + zOffset
+        );
+
+        GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
+        obj.transform.rotation = Quaternion.Euler(0f, rotateOffset, 0f);
+        obj.transform.localScale *= sizeOffset;
+
+        SpawnedObject so = obj.AddComponent<SpawnedObject>();
+        so.priority = priority;
+
+        obj.tag = "Spawned Object";
+        spawnedObjects.Add(obj);
+    }
+
+    public void SpawnSetObject(GameObject objectToSpawn, int x, int z, float basePriority)
+    {
+        System.Random rng = new System.Random(mapGenerator.seed + 2000);
+        float priorityModifier = (float)rng.NextDouble();
+        priority = basePriority + priorityModifier;
+
         float noiseHeight = heightMap[x, z];
         float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
         Vector3 pos = new Vector3(
@@ -102,7 +140,7 @@ public class ObjectSpawner : MonoBehaviour
 
         GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
         SpawnedObject so = obj.AddComponent<SpawnedObject>();
-        so.priority = 500;
+        so.priority = priority;
         obj.tag = "Spawned Object";
         spawnedObjects.Add(obj);
     }

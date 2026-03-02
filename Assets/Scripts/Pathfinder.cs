@@ -49,8 +49,14 @@ public class Pathfinder
                 if (!IsWalkable(neighbourPos)) //Ignores impassable neighbours.
                     continue;
 
+                Vector2Int dir = neighbourPos - current.position;
+
+                bool diagonal = dir.x != 0 && dir.y != 0;
+                float moveCost = diagonal ? 1.41421356f : 1f;
+
                 float newGCost =
                     current.gCost +
+                    moveCost +
                     GetTraversalCost(neighbourPos); //Find new gCost relative to neighbours.
 
                 if (!allNodes.TryGetValue(neighbourPos, out Node neighbour))
@@ -123,7 +129,10 @@ public class Pathfinder
 
     private float Heuristic(Vector2Int a, Vector2Int b)
     {
-        return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y); //Manhattan distance
+        float dx = Mathf.Abs(a.x - b.x);
+        float dy = Mathf.Abs(a.y - b.y);
+
+        return (dx + dy) + (1.41421356f - 2f) * Mathf.Min(dx, dy);
     }
 
     private Node GetLowestFCostNode(List<Node> nodes)
