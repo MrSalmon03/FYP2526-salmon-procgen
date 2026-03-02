@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class MapGenerator : MonoBehaviour {
 
@@ -14,6 +15,8 @@ public class MapGenerator : MonoBehaviour {
     public GameObject tree;
     public GameObject boulder;
     public GameObject cactus;
+    public GameObject house;
+    public List<Vector2Int> houseCoordinates = new List<Vector2Int>();
     public int mapWidth;
     public int mapHeight;
     public float topLeftX;
@@ -30,24 +33,34 @@ public class MapGenerator : MonoBehaviour {
 
     public Biome currentBiome;
 
+    public Biome[] biomes;
+
     public TerrainType[] regions;
 
     public float meshHeightMultiplier;
 
     public AnimationCurve meshHeightCurve;
 
+    public GameManager gameManager;
+
     public ObjectSpawner spawner;
 
     public RoadManager roadManager;
 
     public bool autoUpdate;
-    public bool makeStuff;
+
+    public Toggle makeStuffToggle;
 
     public void GenerateMap()
     {
+        houseCoordinates.Clear();
+        bool makeStuff = makeStuffToggle.isOn;
         if (spawner != null) spawner.ClearObjects();
         if (roadManager != null) roadManager.ClearRoads();
 
+        int biomeIndex = gameManager.currentBiomeIndex;
+        currentBiome = biomes[biomeIndex];
+        
         regions = currentBiome.regions;
         meshHeightMultiplier = currentBiome.meshHeightMultiplier;
 
@@ -79,64 +92,54 @@ public class MapGenerator : MonoBehaviour {
             spawner.Initialize(noiseMap, meshHeightMultiplier, meshHeightCurve);
             spawner.ClearObjects(); //Objects from previous generation removed
             roadManager.ClearRoads(); //Roads from previous generation removed
-            //Spawn objects: objectToSpawn, minRegion, maxRegion, threshold, cullChance, basePriority
+            //Spawn objects: objectToSpawn, minRegion, maxRegion, threshold, cullChance, basePriority, coverMap, objectCount
 
             if (currentBiome.biomeName == "Forest") {
-                spawner.SpawnRandomObject(boulder, 5, 7, 0.7f, 0.25f, 2.0f); //Spawn the boulders
-                spawner.SpawnRandomObject(tree, 3, 5, 0.7f, 0.25f, 1.0f); //Spawn the trees
+                spawner.SpawnRandomObject(boulder, 5, 7, 0.7f, 0.25f, 2.0f, true, 0); //Spawn the boulders
+                spawner.SpawnRandomObject(tree, 3, 5, 0.7f, 0.25f, 1.0f, true, 0); //Spawn the trees
+                spawner.SpawnRandomObject(house, 3, 4, 0.7f, 0.25f, 5.0f, false, 10); //Spawn the houses
             } else if (currentBiome.biomeName == "Desert")
             {
-                spawner.SpawnRandomObject(cactus, 2, 3, 0.7f, 0.25f, 1.0f); //Spawn the cacti
+                spawner.SpawnRandomObject(cactus, 2, 3, 0.7f, 0.25f, 1.0f, true, 0); //Spawn the cacti
             }
 
             topLeftX = (mapWidth - 1) / -2f;
             topLeftZ = (mapHeight - 1) / 2f;
 
-            Vector3 pointAWorld = new Vector3(24, 0, -31);
-            Vector3 pointBWorld = new Vector3(6, 0, 12);
-            Vector3 pointCWorld = new Vector3(-32, 0, -20);
+            List<Vector2Int> roadPoints = houseCoordinates;
 
-            Vector2Int pointA = WorldToMap(pointAWorld);
-            Vector2Int pointB = WorldToMap(pointBWorld);
-            Vector2Int pointC = WorldToMap(pointCWorld);
+            for (int i = 0; i < (houseCoordinates.Count / 2); i++) {
+                Vector2Int start = houseCoordinates[i];
+                Vector2Int end = houseCoordinates[i + 1];
 
-            List<Vector2Int> roadEnds = new List<Vector2Int>();
-            roadEnds.Add(pointA);
-            roadEnds.Add(pointB);
-            roadEnds.Add(pointC);
-
-            Vector2Int start = WorldToMap(pointAWorld);
-            Vector2Int end = WorldToMap(pointBWorld);
-
-            roadManager.SpawnRoad(
-                    start,
-                    end,
-                    noiseMap,
-                    meshHeightCurve,
-                    meshHeightMultiplier,
-                    topLeftX,
-                    topLeftZ,
-                    currentBiome
-             );
-
-            start = WorldToMap(pointAWorld);
-            end = WorldToMap(pointCWorld);
-
-            roadManager.SpawnRoad(
-                    start,
-                    end,
-                    noiseMap,
-                    meshHeightCurve,
-                    meshHeightMultiplier,
-                    topLeftX,
-                    topLeftZ,
-                    currentBiome
-             );
+                roadManager.SpawnRoad(
+                        start,
+                        end,
+                        noiseMap,
+                        meshHeightCurve,
+                        meshHeightMultiplier,
+                        topLeftX,
+                        topLeftZ,
+                        currentBiome
+                 );
+            }
 
             //TODO: More calls for SpawnRandomObject will go here
             spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. 
         }
         
+    }
+
+    public void SetSeedFromInput(string input)
+    {
+        if (int.TryParse(input, out int parsedSeed))
+        {
+            seed = parsedSeed;
+        }
+        else
+        {
+            UnityEngine.Debug.LogWarning("Invalid seed.");
+        }
     }
 
     Vector2Int WorldToMap(Vector3 worldPos) //Code for converting world position to map position, for road.
