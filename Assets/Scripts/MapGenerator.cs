@@ -17,6 +17,9 @@ public class MapGenerator : MonoBehaviour {
     public GameObject cactus;
     public GameObject house;
     public List<Vector2Int> houseCoordinates = new List<Vector2Int>();
+    public List<Vector2Int> houseCoordinatesSorted = new List<Vector2Int>();
+    public List<pointOfInterest> pointsOfInterest = new List<pointOfInterest>();
+    public List<GameObject> roads = new List<GameObject>();
     public int mapWidth;
     public int mapHeight;
     public float topLeftX;
@@ -37,8 +40,6 @@ public class MapGenerator : MonoBehaviour {
 
     public TerrainType[] regions;
 
-    public float meshHeightMultiplier;
-
     public AnimationCurve meshHeightCurve;
 
     public GameManager gameManager;
@@ -54,6 +55,8 @@ public class MapGenerator : MonoBehaviour {
     public void GenerateMap()
     {
         houseCoordinates.Clear();
+        pointsOfInterest.Clear();
+
         bool makeStuff = makeStuffToggle.isOn;
         if (spawner != null) spawner.ClearObjects();
         if (roadManager != null) roadManager.ClearRoads();
@@ -62,7 +65,6 @@ public class MapGenerator : MonoBehaviour {
         currentBiome = biomes[biomeIndex];
         
         regions = currentBiome.regions;
-        meshHeightMultiplier = currentBiome.meshHeightMultiplier;
 
         float[,] noiseMap = Noise.GenerateNoiseMap(mapWidth, mapHeight, seed, noiseScale, octaves, persistance, lacunarity, offset); //Make noise map using Inspector variables
 
@@ -85,17 +87,21 @@ public class MapGenerator : MonoBehaviour {
         } else if (drawMode == DrawMode.colourMap) {
             display.DrawTexture(TextureGenerator.TextureFromColourMap(colourMap, mapWidth, mapHeight));
         } else if (drawMode == DrawMode.Mesh) {
-            display.DrawMesh(MeshGenerator.GenerateTerrainMesh(noiseMap, meshHeightMultiplier, meshHeightCurve), TextureGenerator.TextureFromColourMap(colourMap, mapWidth, mapHeight));
+            display.DrawMesh(MeshGenerator.GenerateTerrainMesh(noiseMap, currentBiome.meshHeightMultiplier, meshHeightCurve), TextureGenerator.TextureFromColourMap(colourMap, mapWidth, mapHeight));
         }
 
+        Vector2Int highestCoords = findHighestPoint(noiseMap);
+        pointOfInterest highestPoint = new pointOfInterest("Highest Point", highestCoords);
+        pointsOfInterest.Add(highestPoint);
+
         if (makeStuff) {
-            spawner.Initialize(noiseMap, meshHeightMultiplier, meshHeightCurve);
+            spawner.Initialize(noiseMap, currentBiome.meshHeightMultiplier, meshHeightCurve);
             spawner.ClearObjects(); //Objects from previous generation removed
             roadManager.ClearRoads(); //Roads from previous generation removed
             //Spawn objects: objectToSpawn, minRegion, maxRegion, threshold, cullChance, basePriority, coverMap, objectCount
 
             if (currentBiome.biomeName == "Forest") {
-                spawner.SpawnRandomObject(boulder, 5, 7, 0.7f, 0.25f, 2.0f, true, 0); //Spawn the boulders
+                spawner.SpawnRandomObject(boulder, 5, 7, 0.9f, 0.25f, 2.0f, true, 0); //Spawn the boulders
                 spawner.SpawnRandomObject(tree, 3, 5, 0.7f, 0.25f, 1.0f, true, 0); //Spawn the trees
                 spawner.SpawnRandomObject(house, 3, 4, 0.7f, 0.25f, 5.0f, false, 10); //Spawn the houses
             } else if (currentBiome.biomeName == "Desert")
@@ -106,28 +112,82 @@ public class MapGenerator : MonoBehaviour {
             topLeftX = (mapWidth - 1) / -2f;
             topLeftZ = (mapHeight - 1) / 2f;
 
-            List<Vector2Int> roadPoints = houseCoordinates;
+            if (houseCoordinates.Count > 1)
+            {
+                int centralCity = findCentralCity();
 
-            for (int i = 0; i < (houseCoordinates.Count / 2); i++) {
-                Vector2Int start = houseCoordinates[i];
-                Vector2Int end = houseCoordinates[i + 1];
+                houseCoordinatesSorted.Add(houseCoordinates[centralCity]); //Move the central city to a new list with it at the head
+                houseCoordinates.RemoveAt(centralCity);
+                for (int i = 0; i < houseCoordinates.Count; i++)
+                {
+                    houseCoordinatesSorted.Add(houseCoordinates[i]);
+                }
 
-                roadManager.SpawnRoad(
-                        start,
-                        end,
-                        noiseMap,
-                        meshHeightCurve,
-                        meshHeightMultiplier,
-                        topLeftX,
-                        topLeftZ,
-                        currentBiome
-                 );
+                for (int i = 1; i < (houseCoordinatesSorted.Count); i++)
+                { //Generate roads
+
+                    Vector2Int start = houseCoordinatesSorted[0];
+                    Vector2Int end = houseCoordinatesSorted[i];
+
+                    roadManager.SpawnRoad(
+                            start,
+                            end,
+                            noiseMap,
+                            meshHeightCurve,
+                            currentBiome.meshHeightMultiplier,
+                            topLeftX,
+                            topLeftZ,
+                            currentBiome
+                     );
+                }
             }
 
             //TODO: More calls for SpawnRandomObject will go here
-            spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. 
+            spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. In addition, roads will remove objects in their path.
+        } 
+    }
+
+    public Vector2Int findHighestPoint(float[,] noiseMap)
+    {
+        float highestPoint = noiseMap[0, 0];
+
+        float highestX = 0;
+        float highestY = 0;
+
+        for (int y = 0; y < mapHeight; y++)
+        {
+            for (int x = 0; x < mapWidth; x++)
+            { //For every cell on map
+                float currentHeight = noiseMap[x, y];
+                if (currentHeight > highestPoint)
+                {
+                    highestPoint = currentHeight;
+                    highestX = x;
+                    highestY = y;
+                }
+            }
         }
-        
+        return new Vector2Int(Mathf.RoundToInt(highestX), Mathf.RoundToInt(highestY));
+    }
+
+    public int findCentralCity()
+    {
+        Vector2Int centre = new Vector2Int(mapWidth / 2, mapHeight / 2);
+
+        float bestScore = float.MaxValue;
+        float dist = 0;
+        int centralCity = 0;
+        for (int i = 0; i < houseCoordinates.Count; i++) 
+        {
+            dist = Vector2Int.Distance(houseCoordinates[i], centre);
+            if (dist < bestScore)
+            {
+                bestScore = dist;
+                centralCity = i;
+            }
+        }
+
+        return centralCity;
     }
 
     public void SetSeedFromInput(string input)
@@ -180,5 +240,17 @@ public struct TerrainType {
         this.colour = colour;
         this.walkable = walkable;
         this.traversalCost = traversalCost;
+    }
+}
+
+public struct pointOfInterest
+{
+    public string name;
+    public Vector2Int coords;
+
+    public pointOfInterest(string name, Vector2Int coords)
+    {
+        this.name = name;
+        this.coords = coords;
     }
 }

@@ -7,7 +7,9 @@ using UnityEngine;
 public class ObjectSpawner : MonoBehaviour
 {
     public GameObject objectToSpawn;
+    public GameObject house;
     public MapGenerator mapGenerator;
+    public RoadManager roadManager;
     public float heightMultiplier = 15f;
     public AnimationCurve heightCurve;
     public float topLeftX;
@@ -69,7 +71,7 @@ public class ObjectSpawner : MonoBehaviour
                 }
             }
         }
-        else
+        else //coverMap is false; houses have different spawning rules
         {
             int spawned = 0;
             int attempts = 0;
@@ -90,8 +92,59 @@ public class ObjectSpawner : MonoBehaviour
 
                 SpawnAtTile(objectToSpawn, x, y, basePriority, rng);
                 spawned++;
-                mapGenerator.houseCoordinates.Add(new Vector2Int(x, y));
+                Vector2Int coords = new Vector2Int(x, y);
+                mapGenerator.houseCoordinates.Add(coords);
+                pointOfInterest house = new pointOfInterest("House # " + spawned, coords);
+                mapGenerator.pointsOfInterest.Add(house);
+                //SpawnHouses(house, coords, minRegion, maxRegion, rng);
             }
+        }
+    }
+
+    public void SpawnHouses(GameObject house, Vector2Int centreCoords, int minRegion, int maxRegion, System.Random rng)
+    {
+        for (int i = 0; i < 6; i++) // 6 = numHouses
+        {
+            float xOffset = Mathf.Lerp(-2f, 2f, (float)rng.NextDouble());
+            float zOffset = Mathf.Lerp(-2f, 2f, (float)rng.NextDouble());
+            float priorityModifier = (float)rng.NextDouble();
+            priority = 4.0f + priorityModifier;
+
+            float noiseHeight = heightMap[centreCoords[0], centreCoords[1]];
+            float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
+            
+            Vector3 pos = new Vector3(
+                topLeftX + centreCoords[0] + xOffset,
+                worldY + 1,
+                topLeftZ - centreCoords[1] + zOffset
+            );
+
+            Vector3 centreWorldPos = new Vector3(
+                topLeftX + centreCoords[0],
+                0f,
+                topLeftZ - centreCoords[1]
+            );
+
+            bool justRight = noiseHeight >= mapGenerator.regions[minRegion].height && noiseHeight <= mapGenerator.regions[maxRegion].height;
+
+            if (!justRight)
+                continue;
+
+            GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
+            Vector3 direction = centreWorldPos - obj.transform.position;
+            direction.y = 0f;
+
+            obj.transform.rotation = Quaternion.LookRotation(direction);
+
+            SpawnedObject so = obj.AddComponent<SpawnedObject>();
+            so.priority = priority;
+            so.gridPos = new Vector2Int(
+                centreCoords[0],
+                centreCoords[1]
+                );
+
+            obj.tag = "Spawned Object";
+            spawnedObjects.Add(obj);
         }
     }
 
@@ -119,12 +172,13 @@ public class ObjectSpawner : MonoBehaviour
 
         SpawnedObject so = obj.AddComponent<SpawnedObject>();
         so.priority = priority;
+        so.gridPos = new Vector2Int(x, z);
 
         obj.tag = "Spawned Object";
         spawnedObjects.Add(obj);
     }
 
-    public void SpawnSetObject(GameObject objectToSpawn, int x, int z, float basePriority)
+    public void SpawnSetObject(GameObject objectToSpawn, int x, int z, float basePriority) //Debug
     {
         System.Random rng = new System.Random(mapGenerator.seed + 2000);
         float priorityModifier = (float)rng.NextDouble();
@@ -139,6 +193,19 @@ public class ObjectSpawner : MonoBehaviour
                 );
 
         GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
+        SpawnedObject so = obj.AddComponent<SpawnedObject>();
+        so.priority = priority;
+        obj.tag = "Spawned Object";
+        spawnedObjects.Add(obj);
+    }
+
+    public void SpawnAtMapPoint(GameObject objectToSpawn, Vector3 coords, float basePriority) //Debug
+    {
+        System.Random rng = new System.Random(mapGenerator.seed + 2000);
+        float priorityModifier = (float)rng.NextDouble();
+        priority = basePriority + priorityModifier;
+
+        GameObject obj = Instantiate(objectToSpawn, coords, Quaternion.identity);
         SpawnedObject so = obj.AddComponent<SpawnedObject>();
         so.priority = priority;
         obj.tag = "Spawned Object";
@@ -181,7 +248,30 @@ public class ObjectSpawner : MonoBehaviour
                     break;
                 }
             }
-        } 
+
+            if (spawnedObjects[i] == null)
+                continue;
+
+            Vector2Int pos = soA.gridPos;
+
+            foreach (var road in roadManager.allRoadPaths)
+            {
+                foreach (var roadTile in road)
+                {
+                    float dist = Vector2Int.Distance(pos, roadTile);
+
+                    if (dist <= 1.5f)
+                    {
+                        DestroyImmediate(objA);
+                        spawnedObjects[i] = null;
+                        break;
+                    }
+                }
+
+                if (spawnedObjects[i] == null)
+                    break;
+            }
+        }
     }
 
     public void ClearObjects()

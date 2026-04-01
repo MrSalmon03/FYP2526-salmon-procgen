@@ -6,4 +6,5 @@ using UnityEngine;
 public class SpawnedObject : MonoBehaviour
 {
     public float priority;
+    public Vector2Int gridPos;
 }

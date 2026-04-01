@@ -5,7 +5,8 @@ using UnityEngine;
 
 public class RoadManager : MonoBehaviour
 {
-    private List<GameObject> roads = new List<GameObject>();
+    public List<GameObject> roads = new List<GameObject>();
+    public List<List<Vector2Int>> allRoadPaths = new List<List<Vector2Int>>();
     public MeshFilter roadMeshFilter;
     public GameObject roadMesh;
     public float roadWidth = 0.5f; 
@@ -24,6 +25,8 @@ public class RoadManager : MonoBehaviour
         Pathfinder pathfinder = new Pathfinder(heightMap, currentBiome);
 
         List<Vector2Int> path = pathfinder.FindPath(start, end);
+
+        allRoadPaths.Add(path);
 
         RoadMeshData roadData = RoadMeshGenerator.GenerateRoadMesh
         (
@@ -45,7 +48,6 @@ public class RoadManager : MonoBehaviour
             //newRoad so = obj.AddComponent<newRoad>();
             obj.tag = "Road";
             roads.Add(obj);
-
         }
     }
 

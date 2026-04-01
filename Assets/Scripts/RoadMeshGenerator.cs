@@ -15,10 +15,10 @@ public static class RoadMeshGenerator
         float topLeftX,
         float topLeftZ)
     {
-        if (path == null || path.Count < 2) //If no path or less than 2 tiles (capsules) in path (too close, path unnecessary), return.
+        if (path == null || path.Count < 2) //If no path, return.
             return null;
 
-        int count = path.Count; //Number of tiles (capsules) in path.
+        int count = path.Count; //Number of tiles in path.
 
         RoadMeshData meshData = new RoadMeshData(count);
 
