@@ -142,7 +142,6 @@ public class MapGenerator : MonoBehaviour {
                 }
             }
 
-            //TODO: More calls for SpawnRandomObject will go here
             spawner.ResolveOverlaps(); //Objects that overlap will have the one of lower priority removed. In addition, roads will remove objects in their path.
         } 
     }

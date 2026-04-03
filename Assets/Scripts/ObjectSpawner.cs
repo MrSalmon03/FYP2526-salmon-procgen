@@ -96,55 +96,7 @@ public class ObjectSpawner : MonoBehaviour
                 mapGenerator.houseCoordinates.Add(coords);
                 pointOfInterest house = new pointOfInterest("House # " + spawned, coords);
                 mapGenerator.pointsOfInterest.Add(house);
-                //SpawnHouses(house, coords, minRegion, maxRegion, rng);
             }
-        }
-    }
-
-    public void SpawnHouses(GameObject house, Vector2Int centreCoords, int minRegion, int maxRegion, System.Random rng)
-    {
-        for (int i = 0; i < 6; i++) // 6 = numHouses
-        {
-            float xOffset = Mathf.Lerp(-2f, 2f, (float)rng.NextDouble());
-            float zOffset = Mathf.Lerp(-2f, 2f, (float)rng.NextDouble());
-            float priorityModifier = (float)rng.NextDouble();
-            priority = 4.0f + priorityModifier;
-
-            float noiseHeight = heightMap[centreCoords[0], centreCoords[1]];
-            float worldY = heightCurve.Evaluate(noiseHeight) * heightMultiplier;
-            
-            Vector3 pos = new Vector3(
-                topLeftX + centreCoords[0] + xOffset,
-                worldY + 1,
-                topLeftZ - centreCoords[1] + zOffset
-            );
-
-            Vector3 centreWorldPos = new Vector3(
-                topLeftX + centreCoords[0],
-                0f,
-                topLeftZ - centreCoords[1]
-            );
-
-            bool justRight = noiseHeight >= mapGenerator.regions[minRegion].height && noiseHeight <= mapGenerator.regions[maxRegion].height;
-
-            if (!justRight)
-                continue;
-
-            GameObject obj = Instantiate(objectToSpawn, pos, Quaternion.identity);
-            Vector3 direction = centreWorldPos - obj.transform.position;
-            direction.y = 0f;
-
-            obj.transform.rotation = Quaternion.LookRotation(direction);
-
-            SpawnedObject so = obj.AddComponent<SpawnedObject>();
-            so.priority = priority;
-            so.gridPos = new Vector2Int(
-                centreCoords[0],
-                centreCoords[1]
-                );
-
-            obj.tag = "Spawned Object";
-            spawnedObjects.Add(obj);
         }
     }
 
@@ -178,7 +130,7 @@ public class ObjectSpawner : MonoBehaviour
         spawnedObjects.Add(obj);
     }
 
-    public void SpawnSetObject(GameObject objectToSpawn, int x, int z, float basePriority) //Debug
+    public void SpawnSetObject(GameObject objectToSpawn, int x, int z, float basePriority) //This function is for debugging purposes, spawning an object in a particular spot. 
     {
         System.Random rng = new System.Random(mapGenerator.seed + 2000);
         float priorityModifier = (float)rng.NextDouble();
@@ -199,19 +151,6 @@ public class ObjectSpawner : MonoBehaviour
         spawnedObjects.Add(obj);
     }
 
-    public void SpawnAtMapPoint(GameObject objectToSpawn, Vector3 coords, float basePriority) //Debug
-    {
-        System.Random rng = new System.Random(mapGenerator.seed + 2000);
-        float priorityModifier = (float)rng.NextDouble();
-        priority = basePriority + priorityModifier;
-
-        GameObject obj = Instantiate(objectToSpawn, coords, Quaternion.identity);
-        SpawnedObject so = obj.AddComponent<SpawnedObject>();
-        so.priority = priority;
-        obj.tag = "Spawned Object";
-        spawnedObjects.Add(obj);
-    }
-
     public void ResolveOverlaps()
     {
         for (int i = 0; i < spawnedObjects.Count; i++)
@@ -219,12 +158,12 @@ public class ObjectSpawner : MonoBehaviour
             GameObject objA = spawnedObjects[i];
             if (objA == null) continue;
 
-            Collider colA = objA.GetComponent<Collider>();
+            Collider colA = objA.GetComponent<Collider>(); //Object A and its collider are retrieved
             if (colA == null) continue;
 
             SpawnedObject soA = objA.GetComponent<SpawnedObject>();
 
-            for (int j = i + 1; j < spawnedObjects.Count; j++)
+            for (int j = i + 1; j < spawnedObjects.Count; j++) //Object A is checked against the other spawned objects
             {
                 GameObject objB = spawnedObjects[j];
                 if (objB == null) continue;
@@ -232,11 +171,11 @@ public class ObjectSpawner : MonoBehaviour
                 Collider colB = objB.GetComponent<Collider>();
                 if (colB == null) continue;
 
-                if (!colA.bounds.Intersects(colB.bounds)) continue;
+                if (!colA.bounds.Intersects(colB.bounds)) continue; //If there's no intersection, then continue
 
                 SpawnedObject soB = objB.GetComponent<SpawnedObject>();
 
-                if (soA.priority >= soB.priority)
+                if (soA.priority >= soB.priority) //When objects intersect, the priority of each is compared.
                 {
                     DestroyImmediate(objB);
                     spawnedObjects[j] = null;
@@ -254,13 +193,13 @@ public class ObjectSpawner : MonoBehaviour
 
             Vector2Int pos = soA.gridPos;
 
-            foreach (var road in roadManager.allRoadPaths)
+            foreach (var road in roadManager.allRoadPaths) //the object then checks to see if it is close to any tile occupied by a road.
             {
                 foreach (var roadTile in road)
                 {
                     float dist = Vector2Int.Distance(pos, roadTile);
 
-                    if (dist <= 1.5f)
+                    if (dist <= 1.5f) //An object needs to be 1.5f away from a road; else it is destroyed
                     {
                         DestroyImmediate(objA);
                         spawnedObjects[i] = null;
@@ -283,7 +222,7 @@ public class ObjectSpawner : MonoBehaviour
         spawnedObjects.Clear();
     }
 
-    private float[,] GenerateFurnishingNoise()
+    private float[,] GenerateFurnishingNoise() //Furnishing noise is another Perlin noise, derived from the same RNG seed that gave us the terrain mesh, to determine object placement
     {
         float[,] map = new float[mapWidth, mapHeight];
 
