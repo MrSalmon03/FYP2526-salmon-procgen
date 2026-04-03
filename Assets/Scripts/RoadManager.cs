@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using UnityEngine;
 
@@ -25,6 +26,11 @@ public class RoadManager : MonoBehaviour
         Pathfinder pathfinder = new Pathfinder(heightMap, currentBiome);
 
         List<Vector2Int> path = pathfinder.FindPath(start, end);
+
+        if (path == null)
+        {
+            return; // If no path
+        }
 
         allRoadPaths.Add(path);
 
