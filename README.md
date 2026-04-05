@@ -8,6 +8,9 @@ This project is a procedural map generator in Unity. It creates a terrain mesh u
 - Deterministic generation with RNG seed
 - Procedural placement of objects using secondary noise maps
 - Priority-based overlap resolution for clashing objects
+- Roads placed between spawned houses, nabigating the mesh using A* pathfinding
+- UI allowing user to easily edit map seed, biome and object spawning
+- Multiple camera options including balloon ride mode, where camera is guided to points of interest
 
 ## How it works
 1. 2D Perlin noise map is generated using a seed.
@@ -19,19 +22,21 @@ This project is a procedural map generator in Unity. It creates a terrain mesh u
 
 ## Object placement
 - Objects, such as trees and boulders, are placed based on terrain height constraints, appearing only in approriate regions, and according to a secondary Perlin noise map.
+- The map's current biome also impacts what kind of objects spawn: trees for the Forest, cacti for the Desert.
 - Each object type uses its own Perlin noise map for variety.
-- Objects are assigned a base priority depending on their type, and a unique modifier (0.01-0.99). This priority is for resolvig overlap between other objects. When two objects overlap, the one with lower priority is destroyed.
+- Some objects, such as houses, don't appear in clusters like trees, so instead a fixed number of them spawn at various places throughout the map.
+- These houses are connected via roads, which are ribbon meshes whose path is determined by A* pathfinding. The pathfinder finds the quickest route from start to end, factoring in the terrain. Mountains are more expensive to cross, and water is completely impassable.
+- Objects are assigned a base priority depending on their type, and a unique modifier (0.01-0.99). This priority is for resolving overlap between other objects. When two objects overlap, the one with lower priority is destroyed. In addition, objects that are on or too close to roads are also destroyed.
 
 ## Seed
-All generation is driven by seed, from which all Math.Random calls are derived, using the seed or an offset of it. This is to ensure that two users with the same settings will always get the same map.
+All generation is driven by seed, from which all Math.Random calls are derived, using the seed or an offset of it. This is to ensure that two users with the same settings will always get the same map. The seed determines factors such as:
+- Mesh generation
+- Object noise maps
+- Object placement, as well as size, rotation and position offsets
+This ensures that even minute details such as the direction a particular house is facing will be preserved in the seed.
 
-## Future work
-Planned features include:
-- Expanded biome system (more colourMap options, different objects)
-- A* pathfinding to create roads
-- UI for generation during runtime
-- Camera modes (guided path, first-person)
-- Weather and erosion impacting generation & object spawning
+## Balloon Ride
+From the menu, the user has the option to enter a Balloon Ride mode. The Balloon Ride mode guides the camera across the map, travelling to various points of interest while the user has the freedom to look around by rotating the camera. The camera's Y position is above the map, but it also slowly rises and falls, simulating a balloon in flight. The points of interest include the highest point on the map, as well as all of the spawned houses. The camera starts in the centre of the map and flies to each point using nearest neighbour rules: on reaching a point, all other unvisited points are checked, and the closest one becomes the next destination. Since many points are at positions that were determined randomly, this is a better approach than sequentially moving through the list in the order that the points were spawned.
 
 ## Author
 Conor Salmon 22402456
